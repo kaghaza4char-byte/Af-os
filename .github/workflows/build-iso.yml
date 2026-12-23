@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'AF-LITE-OS-Builder-v1.0.zip'
+      - '.github/workflows/build-iso.yml'
 
 permissions:
   contents: read
@@ -12,35 +13,70 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-
-    container:
-      image: debian:trixie
+    timeout-minutes: 120
 
     steps:
-      - name: Prepare Debian Environment
-        run: |
-          apt-get update
-          apt-get install -y git ca-certificates
-
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Extract OS ZIP
+      - name: Check ZIP
         run: |
-          apt-get update
-          apt-get install -y unzip
-          unzip -q AF-LITE-OS-Builder-v1.0.zip -d source
+          test -f AF-LITE-OS-Builder-v1.0.zip
+          echo "ZIP found successfully."
 
       - name: Build AF LITE OS
         run: |
-          bash source/AF-LITE-OS-Builder/build-iso.sh
+          docker run \
+            --privileged \
+            --rm \
+            --platform linux/amd64 \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            debian:trixie \
+            bash -lc '
+              set -Eeuo pipefail
 
-      - name: Upload ISO
+              echo "Preparing Debian environment..."
+
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                unzip \
+                ca-certificates
+
+              echo "Extracting AF LITE OS..."
+
+              rm -rf /workspace/source
+              mkdir -p /workspace/source
+
+              unzip -q \
+                /workspace/AF-LITE-OS-Builder-v1.0.zip \
+                -d /workspace/source
+
+              test -f /workspace/source/AF-LITE-OS-Builder/build-iso.sh
+
+              cd /workspace/source/AF-LITE-OS-Builder
+
+              echo "Starting AF LITE OS build..."
+
+              bash ./build-iso.sh
+
+              echo "Checking ISO..."
+
+              test -s AF-LITE-OS-1.0-amd64.iso
+
+              ls -lh AF-LITE-OS-1.0-amd64.iso
+            '
+
+      - name: Upload ISO Artifact
         uses: actions/upload-artifact@v4
+
         with:
           name: AF-LITE-OS-1.0-ISO
+
           path: |
             source/AF-LITE-OS-Builder/AF-LITE-OS-1.0-amd64.iso
             source/AF-LITE-OS-Builder/AF-LITE-OS-1.0-amd64.iso.sha256
+
           if-no-files-found: error
           retention-days: 7
