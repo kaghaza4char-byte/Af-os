@@ -13,19 +13,27 @@ jobs:
   build:
     runs-on: ubuntu-24.04
 
+    container:
+      image: debian:trixie
+
     steps:
+      - name: Prepare Debian Environment
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates
+
       - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Extract OS ZIP
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
+          apt-get update
+          apt-get install -y unzip
           unzip -q AF-LITE-OS-Builder-v1.0.zip -d source
 
       - name: Build AF LITE OS
         run: |
-          sudo bash source/AF-LITE-OS-Builder/build-iso.sh
+          bash source/AF-LITE-OS-Builder/build-iso.sh
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
