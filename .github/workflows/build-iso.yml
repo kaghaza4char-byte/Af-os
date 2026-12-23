@@ -1,0 +1,38 @@
+name: AF LITE OS 1.0 Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'AF-LITE-OS-Builder-v1.0.zip'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Extract OS ZIP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          unzip -q AF-LITE-OS-Builder-v1.0.zip -d source
+
+      - name: Build AF LITE OS
+        run: |
+          sudo bash source/AF-LITE-OS-Builder/build-iso.sh
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: AF-LITE-OS-1.0-ISO
+          path: |
+            source/AF-LITE-OS-Builder/AF-LITE-OS-1.0-amd64.iso
+            source/AF-LITE-OS-Builder/AF-LITE-OS-1.0-amd64.iso.sha256
+          if-no-files-found: error
+          retention-days: 7
